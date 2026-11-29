@@ -6,5 +6,4 @@
 - [ ] 5. Run end-to-end on apps/ghost-stock/sample_data.csv (all planted ghosts found)
 - [ ] 6. Run same core on apps/ghost-claims/sample_data.csv with NO core change
 - [ ] 7. benchmark.py: rules-only vs ML-only vs hybrid
-- [ ] 8. Haunted dashboard UI
-- [ ] 9. Stretch: auto-config, feedback buttons, audit PDF
+- [ ] 8. Stretch: auto-config, feedback buttons, audit PDF
