@@ -1,0 +1,12 @@
+{
+  "app_name": "Ghost Stock",
+  "theme": { "accent": "#39ff88", "tagline": "Hunting ghost stock in medicine records" },
+  "columns": {
+    "id": "batch", "date": "issue_date", "qty_in": "received", "qty_out": "issued",
+    "expiry": "expiry_date", "amount": null, "limit": null, "actor": "issued_by"
+  },
+  "limit_multiplier": null,
+  "rules": ["out_greater_than_in", "date_after_expiry", "duplicate_id", "future_date"],
+  "ml": { "features": ["qty_out"], "contamination": 0.15 },
+  "truth_column": "is_ghost_truth"
+}

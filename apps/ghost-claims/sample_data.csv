@@ -1,0 +1,11 @@
+claim_id,farmer_id,farmer_name,land_area,claim_amount,claim_date,approved_by,is_ghost_truth
+C001,F101,Raman,5,90000,2026-09-01,OffA,0
+C002,F102,Kumar,2,35000,2026-09-02,OffA,0
+C003,F103,Selvi,3,55000,2026-09-02,OffB,0
+C004,F102,Kumar,2,35000,2026-09-05,OffC,1
+C005,F104,Mani,1,150000,2026-09-06,OffC,1
+C006,F105,Anbu,4,70000,2026-09-07,OffB,0
+C007,F106,Latha,2,38000,2026-09-08,OffA,0
+C008,F107,Gopi,3,500000,2026-09-09,OffC,1
+C009,F108,Devi,5,95000,2026-09-10,OffB,0
+C010,F109,Ravi,2,36000,2026-09-11,OffA,0

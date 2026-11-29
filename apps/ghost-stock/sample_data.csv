@@ -1,0 +1,11 @@
+batch,medicine,received,issued,expiry_date,issue_date,issued_by,issued_to,is_ghost_truth
+B101,Paracetamol,500,120,2027-03-01,2026-09-10,Ravi,PHC-A,0
+B102,Paracetamol,500,700,2026-06-01,2026-09-10,Mani,PHC-A,1
+B103,Amoxicillin,300,40,2027-05-01,2026-09-11,Selvi,PHC-B,0
+B104,Cetirizine,6000,5000,2027-01-01,2026-09-12,Mani,PHC-A,1
+B105,ORS,400,90,2027-08-01,2026-09-13,Kumar,PHC-C,0
+B106,Metformin,250,60,2027-02-01,2026-09-13,Ravi,PHC-B,0
+B107,Azithromycin,150,30,2026-08-15,2026-10-01,Mani,PHC-C,1
+B108,Ibuprofen,300,70,2027-06-01,2026-09-15,Selvi,PHC-A,0
+B101,Paracetamol,500,110,2027-03-01,2026-09-16,Kumar,PHC-B,1
+B110,Vitamin C,200,45,2027-09-01,2026-09-17,Ravi,PHC-C,0

@@ -1,0 +1,12 @@
+{
+  "app_name": "Ghost Claims",
+  "theme": { "accent": "#ffb347", "tagline": "Hunting ghost claims in crop insurance records" },
+  "columns": {
+    "id": "farmer_id", "date": "claim_date", "qty_in": null, "qty_out": null,
+    "expiry": null, "amount": "claim_amount", "limit": "land_area", "actor": "approved_by"
+  },
+  "limit_multiplier": 20000,
+  "rules": ["duplicate_id", "amount_over_limit", "future_date"],
+  "ml": { "features": ["amount"], "contamination": 0.15 },
+  "truth_column": "is_ghost_truth"
+}
