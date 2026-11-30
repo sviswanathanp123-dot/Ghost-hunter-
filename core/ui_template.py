@@ -953,3 +953,22 @@ def sidebar_header(title: str, subtitle: str = "") -> None:
 def section_header(title: str, icon: str = "👻") -> None:
     st.markdown(f"### {icon} {title}")
     st.markdown("<hr style='margin-top:0;'>", unsafe_allow_html=True)
+
+
+# ──────────────────────────────────────────────
+# Footer
+# ──────────────────────────────────────────────
+def render_footer(c: dict) -> None:
+    """Render the standard Skeleton Crew page footer."""
+    st.markdown("<br><br>", unsafe_allow_html=True)
+    st.markdown(
+        f"""
+        <div style="border-top:1px solid {c['border']};padding-top:0.9rem;
+                    text-align:center;font-size:0.78rem;color:{c['subtext']};">
+            Built by <strong style="color:{c['accent']};">Swathilakshmi and Sri Nidhi</strong>,
+            Kiroween 2026 &nbsp;·&nbsp;
+            All data is synthetic.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
