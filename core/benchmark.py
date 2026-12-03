@@ -12,8 +12,17 @@ def _metrics(predicted, truth):
     fp = (predicted & ~truth).sum()
     fn = (~predicted & truth).sum()
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    return {"precision": round(float(precision), 3), "recall": round(float(recall), 3)}
+    recall    = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if (precision + recall) > 0
+        else 0.0
+    )
+    return {
+        "precision": round(float(precision), 3),
+        "recall":    round(float(recall),    3),
+        "f1":        round(float(f1),        3),
+    }
 
 
 def run_benchmark(rule_results, ml_flags, scores_df, truth_series):
