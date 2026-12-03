@@ -1,0 +1,298 @@
+"""
+ghost-stock/app.py
+Skeleton Crew — Healthcare Ghost Stock Dashboard
+Theme: "healthcare"  |  Accent: Green
+
+All numbers, charts, and tables come exclusively from core.analyze.analyze().
+No hard-coded or seeded fake data is shown anywhere on the page.
+
+Run from project root:
+    streamlit run apps/ghost-stock/app.py
+"""
+
+import sys
+import os
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+import streamlit as st
+from core.ui_template import (
+    apply_theme,
+    ghost_scorecard,
+    sidebar_header,
+    section_header,
+    bar_chart,
+    donut_chart,
+    scatter_chart,
+    html_table,
+    download_csv_button,
+    render_footer,
+)
+from core.analyze import analyze
+
+APP_DIR = _HERE
+
+# ── Page bootstrap ────────────────────────────────────────────────────────────
+c = apply_theme("healthcare", page_title="Ghost Stock | Healthcare")
+
+# ── Sidebar ───────────────────────────────────────────────────────────────────
+sidebar_header("Ghost Stock", "Healthcare Supply Chain")
+
+uploaded_file = st.sidebar.file_uploader(
+    "Upload stock CSV",
+    type=["csv"],
+    key="stock_csv_upload",
+    help=(
+        "CSV columns required: batch, medicine, received, issued, "
+        "expiry_date, issue_date, issued_by  (matches config.json roles). "
+        "Leave empty to analyse the built-in sample dataset."
+    ),
+)
+
+st.sidebar.markdown("---")
+st.sidebar.markdown(
+    "<div style='font-size:0.72rem;opacity:0.4;'>Skeleton Crew v0.1 · Healthcare</div>",
+    unsafe_allow_html=True,
+)
+
+# ── Run pipeline (sample by default, uploaded file when provided) ─────────────
+csv_source = uploaded_file if uploaded_file is not None else None
+
+with st.spinner("Running Ghost detection pipeline…"):
+    try:
+        result = analyze(APP_DIR, csv_source=csv_source)
+        _pipeline_ok = True
+    except Exception as _exc:
+        _pipeline_ok = False
+        _pipeline_err = _exc
+
+# ── Main header ───────────────────────────────────────────────────────────────
+st.markdown(
+    f"""
+    <div style="margin-bottom:1.4rem;">
+        <span style="font-size:2.2rem;font-weight:800;color:{c['accent']};">💊 Ghost Stock</span>
+        <span style="font-size:1rem;color:{c['subtext']};margin-left:1rem;">
+            Healthcare Supply Chain Intelligence
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+if not _pipeline_ok:
+    st.error(f"Pipeline error: {_pipeline_err}")
+    st.exception(_pipeline_err)
+    st.stop()
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+rows     = result["rows"]
+total    = result["total_rows"]
+n_ghosts = result["ghosts_found"]
+ghost_rate_pct = round(n_ghosts / total * 100, 1) if total else 0.0
+max_score      = max((r["ghost_score"] for r in rows), default=0)
+
+data_source_label = (
+    f"📂 Uploaded: {uploaded_file.name}"
+    if uploaded_file is not None
+    else "🧪 Built-in sample dataset (upload a CSV in the sidebar to analyse your own data)"
+)
+st.caption(data_source_label)
+
+def _score_color(score: int) -> str:
+    if score >= 75:
+        return c["negative"]
+    if score >= 60:
+        return c["warning"]
+    return c["positive"]
+
+# ── KPI strip — 100 % from result ────────────────────────────────────────────
+section_header("Detection Summary", "👻")
+k1, k2, k3, k4 = st.columns(4)
+
+with k1:
+    ghost_scorecard("Records Scanned", str(total))
+with k2:
+    ghost_scorecard("Ghosts Detected", str(n_ghosts), positive_delta=False)
+with k3:
+    ghost_scorecard("Ghost Rate", f"{ghost_rate_pct}%", positive_delta=False)
+with k4:
+    ghost_scorecard("Highest Ghost Score", f"{max_score}/100", positive_delta=False)
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+# ── Benchmark (shown only when truth column present) ──────────────────────────
+bench = result.get("benchmark")
+if bench:
+    section_header("Benchmark vs Ground Truth", "📐")
+    hybrid = bench.get("hybrid", {})
+    rules  = bench.get("rules_only", {})
+    ml     = bench.get("ml_only", {})
+    b1, b2, b3, b4 = st.columns(4)
+    with b1:
+        ghost_scorecard("Hybrid Precision", f"{hybrid.get('precision', 0):.2f}")
+    with b2:
+        ghost_scorecard("Hybrid Recall",    f"{hybrid.get('recall',    0):.2f}")
+    with b3:
+        ghost_scorecard("Rules Precision",  f"{rules.get('precision',  0):.2f}")
+    with b4:
+        ghost_scorecard("ML Recall",        f"{ml.get('recall',        0):.2f}")
+    st.markdown("<br>", unsafe_allow_html=True)
+
+# ── Score distribution ────────────────────────────────────────────────────────
+section_header("Score Distribution", "📊")
+bands = {"0–20": 0, "21–40": 0, "41–59": 0, "60–74": 0, "75–89": 0, "90–100": 0}
+for r in rows:
+    s = r["ghost_score"]
+    if   s <= 20: bands["0–20"]   += 1
+    elif s <= 40: bands["21–40"]  += 1
+    elif s <= 59: bands["41–59"]  += 1
+    elif s <= 74: bands["60–74"]  += 1
+    elif s <= 89: bands["75–89"]  += 1
+    else:         bands["90–100"] += 1
+
+band_rows = [{"Band": k, "Count": v} for k, v in bands.items()]
+st.markdown(
+    bar_chart(band_rows, x="Band", y="Count",
+              title="Records by Ghost Score Band", theme="healthcare"),
+    unsafe_allow_html=True,
+)
+
+# ── Rule hit breakdown ────────────────────────────────────────────────────────
+section_header("Rule Hit Breakdown", "🔍")
+rule_counts: dict[str, int] = {}
+ml_flagged = 0
+for r in rows:
+    for rule in r.get("rule_hits", []):
+        rule_counts[rule] = rule_counts.get(rule, 0) + 1
+    if r.get("ml_flag"):
+        ml_flagged += 1
+
+rule_rows = [
+    {"Rule": k, "Hits": v}
+    for k, v in sorted(rule_counts.items(), key=lambda x: -x[1])
+]
+
+if rule_rows:
+    col_r1, col_r2 = st.columns([3, 2])
+    with col_r1:
+        st.markdown(
+            bar_chart(rule_rows, x="Rule", y="Hits",
+                      title="Hits per Rule", theme="healthcare"),
+            unsafe_allow_html=True,
+        )
+    with col_r2:
+        d_labels = [r["Rule"] for r in rule_rows]
+        d_values = [r["Hits"] for r in rule_rows]
+        if ml_flagged:
+            d_labels.append("ML Anomaly")
+            d_values.append(ml_flagged)
+        st.markdown(
+            donut_chart(d_labels, d_values,
+                        title="Detection Source Mix", theme="healthcare"),
+            unsafe_allow_html=True,
+        )
+else:
+    st.info("No rule hits in this dataset.")
+
+# ── Ghost score scatter (all rows: score vs row index) ────────────────────────
+section_header("Ghost Score by Record", "🎯")
+scatter_rows = [
+    {
+        "Row":   r["row_index"],
+        "Score": r["ghost_score"],
+        "Flag":  "Ghost" if r["ghost_score"] >= 60 else "Clean",
+    }
+    for r in rows
+]
+st.markdown(
+    scatter_chart(
+        scatter_rows,
+        x="Row", y="Score",
+        color="Flag",
+        title="Ghost Score per Record (red = flagged)",
+        theme="healthcare",
+    ),
+    unsafe_allow_html=True,
+)
+
+# ── Duplicate ID → row-number index (built from ALL rows, used in table + callout) ──
+# Maps each ID value to the list of row_index positions where it appears.
+id_row_positions: dict[str, list[int]] = {}
+for r in rows:
+    rid = str(r["data"].get("batch") or r["data"].get("id", "")).strip()
+    if rid:
+        id_row_positions.setdefault(rid, []).append(r["row_index"])
+dup_ids = {rid: positions for rid, positions in id_row_positions.items() if len(positions) > 1}
+
+# ── Flagged records table ─────────────────────────────────────────────────────
+ghost_rows = [r for r in rows if r["ghost_score"] >= 60]
+if ghost_rows:
+    section_header("Suspicious Records — Please Verify", "🚩")
+    st.caption(
+        "These records were flagged by the detection engine. "
+        "They are **suspicious and require manual verification** — not confirmed as fraudulent."
+    )
+
+    table_rows = []
+    for r in ghost_rows:
+        # Row # is the first column so duplicate batch IDs are immediately
+        # distinguishable — e.g. B101 at row 1 (clean) vs B101 at row 9 (flagged).
+        row: dict = {"Row #": r["row_index"]}
+        for k, v in r["data"].items():
+            row[k] = v
+        score_val = r["ghost_score"]
+        row["ghost_score"] = (
+            f'<span style="color:{_score_color(score_val)};font-weight:700;">'
+            f'{score_val}</span>'
+        )
+        row["ml_flag"] = "✓" if r["ml_flag"] else ""
+        reasons_text   = " | ".join(r["reasons"]) if r["reasons"] else "—"
+        # Note all row numbers that share the same batch ID
+        rid = str(r["data"].get("batch") or r["data"].get("id", "")).strip()
+        if rid in dup_ids:
+            all_rows = ", ".join(str(p) for p in dup_ids[rid])
+            dup_note = f" [duplicate ID — also at row(s) {all_rows}]"
+        else:
+            dup_note = ""
+        row["verdict"] = f"⚠ Suspicious: please verify — {reasons_text}{dup_note}"
+        table_rows.append(row)
+
+    st.markdown(html_table(table_rows), unsafe_allow_html=True)
+else:
+    st.success("✅ No suspicious records detected in this dataset.")
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+# ── Download audit report ─────────────────────────────────────────────────────
+section_header("Export", "📤")
+export_rows = []
+for r in rows:
+    row_out: dict = {"row_index": r["row_index"]}
+    row_out.update(r["data"])
+    row_out["ghost_score"]  = r["ghost_score"]
+    row_out["ml_flag"]      = r["ml_flag"]
+    row_out["rule_hits"]    = "; ".join(r.get("rule_hits", []))
+    row_out["reasons"]      = " | ".join(r.get("reasons", []))
+    rid = str(r["data"].get("batch") or r["data"].get("id", "")).strip()
+    if rid in dup_ids:
+        all_rows = ", ".join(str(p) for p in dup_ids[rid])
+        row_out["duplicate_alert"] = f"DUPLICATE ID — also at row(s) {all_rows}"
+    else:
+        row_out["duplicate_alert"] = ""
+    row_out["verdict"] = (
+        "Suspicious: please verify" if r["ghost_score"] >= 60 else "Clean"
+    )
+    export_rows.append(row_out)
+
+download_csv_button(
+    rows=export_rows,
+    filename="ghost_stock_audit_report.csv",
+    label="⬇ Download Ghost Audit Report (CSV)",
+    theme="healthcare",
+)
+
+# ── Footer ────────────────────────────────────────────────────────────────────
+render_footer(c)
