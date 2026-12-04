@@ -1,31 +1,64 @@
 # 👻 Ghost Hunter
 
-Reusable skeleton that flags "ghost" (suspicious) records in a CSV using rules + ML,
-shown on a spooky dashboard. Two apps share the same core:
+> Official Kiroween 2026 submission repo: https://github.com/sviswanathanp123-dot/Ghost-hunter-
 
-- `apps/ghost-stock`  — Healthcare (medicine stock records)   → owner: Person 1
-- `apps/ghost-claims` — Agriculture (crop claim records)      → owner: Person 2
+A reusable engine that finds suspicious "ghost" records in any CSV, shown through two apps: **Ghost Stock** (healthcare) and **Ghost Claims** (agriculture). Built for Kiroween 2026, Skeleton Crew category.
 
-Kiroween 2026 · Category: Skeleton Crew
+## The problem
+Records can look valid on paper and still be wrong: medicine issued after its expiry date, or the same farmer claiming insurance twice. Checking thousands of rows by hand is slow. Ghost Hunter points an officer to the few rows worth verifying. It never accuses anyone. The officer makes the final call.
 
-## Golden rules
-1. `core/` knows nothing about healthcare or agriculture. Only config.
-2. An app = `config.json` + `sample_data.csv` + theme. No core code inside apps.
-3. Output says "Suspicious — please verify", never "Guilty".
-4. All demo data is synthetic. Say so in the Devpost write-up.
+## How it works
+Every record gets a ghost score (0 to 100), a risk level (High, Medium, Low) and a plain English reason. A score of 60 or more is flagged "Suspicious, please verify".
 
-## Folder structure
+- **Rules:** quantity out is more than quantity in, issued after expiry, duplicate ID, future date, amount over limit.
+- **Machine learning:** an Isolation Forest flags unusual values that no rule catches.
+
+## Architecture
 ```
-ghost-hunter/
-├── CONTRACT.md            ← config format (both people follow this)
-├── core/                  ← SKELETON (shared)
-├── apps/
-│   ├── ghost-stock/       config.json, sample_data.csv
-│   └── ghost-claims/      config.json, sample_data.csv
-└── .kiro/                 ← Kiro steering + specs
+core/            reusable skeleton (loader, rules, ml, scoring, benchmark, analyze)
+apps/
+  ghost-stock/   config.json, sample data (10 and 300 rows), Streamlit app
+  ghost-claims/  config.json, sample data (10 and 300 rows), Streamlit app
+tests/           38 pytest tests
+.kiro/           spec and steering files used to build the core with Kiro
+```
+`core/` has no healthcare or agriculture code. A new domain needs a new `config.json`, not new engine code.
+
+## Results (synthetic data)
+**10-row samples** (planted ghosts)
+
+| App | Records | Ghosts | Rules only | ML only | Rules + ML |
+|---|---|---|---|---|---|
+| Ghost Stock | 10 | 4 | 3 of 4 | 2 of 4 | 4 of 4 |
+| Ghost Claims | 10 | 3 | 3 of 3 | 2 of 3 | 3 of 3 |
+
+**300-row datasets** (27 planted ghosts each, hybrid)
+
+| App | Precision | Recall | F1 |
+|---|---|---|---|
+| Ghost Stock | 0.62 | 0.96 | 0.75 |
+| Ghost Claims | 0.44 | 0.81 | 0.57 |
+
+We favour high recall: the tool flags rows for an officer to verify, so a missed ghost is worse than a false alarm. All data is synthetic with planted ghosts. These numbers show how the pipeline works, not real-world accuracy.
+
+## Run it
+```bash
+pip install -r requirements.txt
+python -m pytest
+python -c "from core.analyze import analyze; print(analyze('apps/ghost-stock')['ghosts_found'])"
 ```
 
-## Git workflow
-- `main` = core + contract (freeze core once it works end-to-end)
-- Person 1 branch: `app-stock`   · Person 2 branch: `app-claims`
-- Only touch your own `apps/<your-app>/` folder. Need a core change? Tell the other person first.
+## Built with Kiro
+Steering files and a spec (requirements, design, tasks) were written first. Kiro then implemented the core engine and its tests. See `.kiro/`.
+
+## Team
+- Sri Nidhi J: core engine (rules, ML, scoring), built with Kiro
+- Swathilakshmi V: Streamlit apps and deployment
+
+## Links
+- Ghost Stock: https://ghost-stock-audit.streamlit.app/
+- Ghost Claims: https://ghost-claims-audit.streamlit.app/
+- Demo video: [YouTube link]
+
+## License
+MIT
