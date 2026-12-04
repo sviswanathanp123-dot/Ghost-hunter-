@@ -30,6 +30,8 @@ from core.ui_template import (
     html_table,
     download_csv_button,
     render_footer,
+    risk_badge,
+    dataset_selector,
 )
 from core.analyze import analyze
 
@@ -41,15 +43,18 @@ c = apply_theme("healthcare", page_title="Ghost Stock | Healthcare")
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 sidebar_header("Ghost Stock", "Healthcare Supply Chain")
 
-uploaded_file = st.sidebar.file_uploader(
-    "Upload stock CSV",
-    type=["csv"],
-    key="stock_csv_upload",
-    help=(
+_LARGE_CSV = os.path.join(_ROOT, "apps", "ghost-stock", "sample_data_large.csv")
+
+csv_source, _source_label = dataset_selector(
+    large_csv_path=_LARGE_CSV,
+    sample_label="Built-in Sample (10 rows)",
+    large_label="Run large sample data (300 rows)",
+    upload_key="stock_csv_upload",
+    upload_help=(
         "CSV columns required: batch, medicine, received, issued, "
-        "expiry_date, issue_date, issued_by  (matches config.json roles). "
-        "Leave empty to analyse the built-in sample dataset."
+        "expiry_date, issue_date, issued_by  (matches config.json roles)."
     ),
+    theme="healthcare",
 )
 
 st.sidebar.markdown("---")
@@ -59,15 +64,23 @@ st.sidebar.markdown(
 )
 
 # ── Run pipeline (sample by default, uploaded file when provided) ─────────────
-csv_source = uploaded_file if uploaded_file is not None else None
-
 with st.spinner("Running Ghost detection pipeline…"):
     try:
         result = analyze(APP_DIR, csv_source=csv_source)
-        _pipeline_ok = True
+        if "error" in result:
+            _pipeline_ok = False
+            _pipeline_err_msg = result["error"]
+        else:
+            _pipeline_ok = True
+    except (ValueError, KeyError) as _exc:
+        _pipeline_ok = False
+        _pipeline_err_msg = (
+            f"CSV column validation error: {_exc}. "
+            "Please ensure your uploaded CSV has the required columns matching config.json."
+        )
     except Exception as _exc:
         _pipeline_ok = False
-        _pipeline_err = _exc
+        _pipeline_err_msg = str(_exc)
 
 # ── Main header ───────────────────────────────────────────────────────────────
 st.markdown(
@@ -83,8 +96,7 @@ st.markdown(
 )
 
 if not _pipeline_ok:
-    st.error(f"Pipeline error: {_pipeline_err}")
-    st.exception(_pipeline_err)
+    st.error(_pipeline_err_msg)
     st.stop()
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -94,12 +106,7 @@ n_ghosts = result["ghosts_found"]
 ghost_rate_pct = round(n_ghosts / total * 100, 1) if total else 0.0
 max_score      = max((r["ghost_score"] for r in rows), default=0)
 
-data_source_label = (
-    f"📂 Uploaded: {uploaded_file.name}"
-    if uploaded_file is not None
-    else "🧪 Built-in sample dataset (upload a CSV in the sidebar to analyse your own data)"
-)
-st.caption(data_source_label)
+st.caption(_source_label)
 
 def _score_color(score: int) -> str:
     if score >= 75:
@@ -130,14 +137,19 @@ if bench:
     hybrid = bench.get("hybrid", {})
     rules  = bench.get("rules_only", {})
     ml     = bench.get("ml_only", {})
-    b1, b2, b3, b4 = st.columns(4)
+    # First row: Hybrid metrics
+    b1, b2, b3 = st.columns(3)
     with b1:
         ghost_scorecard("Hybrid Precision", f"{hybrid.get('precision', 0):.2f}")
     with b2:
         ghost_scorecard("Hybrid Recall",    f"{hybrid.get('recall',    0):.2f}")
     with b3:
-        ghost_scorecard("Rules Precision",  f"{rules.get('precision',  0):.2f}")
+        ghost_scorecard("Hybrid F1 Score",  f"{hybrid.get('f1',        0):.2f}")
+    # Second row: Individual detector metrics
+    b4, b5 = st.columns(2)
     with b4:
+        ghost_scorecard("Rules Precision",  f"{rules.get('precision',  0):.2f}")
+    with b5:
         ghost_scorecard("ML Recall",        f"{ml.get('recall',        0):.2f}")
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -248,6 +260,7 @@ if ghost_rows:
             f'<span style="color:{_score_color(score_val)};font-weight:700;">'
             f'{score_val}</span>'
         )
+        row["risk_level"] = risk_badge(r.get("risk_level", "Low"), "healthcare")
         row["ml_flag"] = "✓" if r["ml_flag"] else ""
         reasons_text   = " | ".join(r["reasons"]) if r["reasons"] else "—"
         # Note all row numbers that share the same batch ID
@@ -257,7 +270,8 @@ if ghost_rows:
             dup_note = f" [duplicate ID — also at row(s) {all_rows}]"
         else:
             dup_note = ""
-        row["verdict"] = f"⚠ Suspicious: please verify — {reasons_text}{dup_note}"
+        row["reasons"] = reasons_text
+        row["verdict"] = f"⚠ Suspicious: please verify{dup_note}"
         table_rows.append(row)
 
     st.markdown(html_table(table_rows), unsafe_allow_html=True)

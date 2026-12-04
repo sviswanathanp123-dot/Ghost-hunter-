@@ -950,9 +950,80 @@ def sidebar_header(title: str, subtitle: str = "") -> None:
     )
 
 
+def risk_badge(risk_level: str, theme: ThemeName = "ghost") -> str:
+    """
+    Return HTML for a color-coded risk level badge.
+    risk_level: "High", "Medium", or "Low"
+    """
+    c = THEMES[theme]
+    colors = {
+        "High": c["negative"],
+        "Medium": c["warning"],
+        "Low": c["positive"],
+    }
+    color = colors.get(risk_level, c["subtext"])
+    return (
+        f'<span style="background:{color};color:{c["bg"]};'
+        f'padding:2px 8px;border-radius:4px;font-size:0.7rem;'
+        f'font-weight:700;text-transform:uppercase;">{risk_level}</span>'
+    )
+
+
 def section_header(title: str, icon: str = "👻") -> None:
     st.markdown(f"### {icon} {title}")
     st.markdown("<hr style='margin-top:0;'>", unsafe_allow_html=True)
+
+
+def dataset_selector(
+    large_csv_path: str,
+    sample_label: str = "Built-in Sample (10 rows)",
+    large_label: str = "Run large sample data (300 rows)",
+    upload_key: str = "csv_upload",
+    upload_help: str = "Upload a custom UTF-8 CSV file.",
+    theme: ThemeName = "ghost",
+) -> tuple:
+    """
+    Render a sidebar dataset selector with three options:
+      1. Built-in sample data
+      2. Large pre-built CSV (300 rows)
+      3. Upload custom CSV
+
+    Returns (csv_source, source_label) where csv_source is passed directly to
+    analyze() — either None (sample), a path string (large), or a file-like
+    object (upload). source_label is a human-readable string for st.caption().
+    """
+    c = THEMES[theme]
+    st.sidebar.markdown("**Dataset**")
+    choices = [sample_label, large_label, "Upload Custom CSV"]
+    choice = st.sidebar.radio(
+        "Select dataset",
+        choices,
+        index=0,
+        key=f"dataset_radio_{upload_key}",
+        label_visibility="collapsed",
+    )
+
+    if choice == sample_label:
+        return None, f"🧪 {sample_label}"
+
+    if choice == large_label:
+        return large_csv_path, f"📊 {large_label}"
+
+    # Upload custom CSV
+    uploaded = st.sidebar.file_uploader(
+        "Upload CSV",
+        type=["csv"],
+        key=upload_key,
+        help=upload_help,
+    )
+    if uploaded is not None:
+        return uploaded, f"📂 Uploaded: {uploaded.name}"
+    st.sidebar.markdown(
+        f'<div style="font-size:0.75rem;color:{c["subtext"]};">'
+        f'No file uploaded — using sample data as fallback.</div>',
+        unsafe_allow_html=True,
+    )
+    return None, f"🧪 {sample_label} (fallback)"
 
 
 # ──────────────────────────────────────────────
